@@ -104,6 +104,40 @@ personal access token or custom repository secret. The repository's default
 token permissions can remain restricted; the workflow requests its own permissions.
 See GitHub's [Actions policy documentation](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
 
+### Allow the `pull_request_target` event
+
+Since December 2, 2026, GitHub blocks `pull_request_target` in public
+repositories by default. A run that is blocked ends in **Startup failure**
+with the annotation "GitHub restricts `pull_request_target` on public
+repositories by default." The check does not run, so it does not report a
+failure on the PR.
+
+An Actions policy must allow the event for the caller workflow. Set it in the
+organization (**Settings → Actions → Policies**) or in the repository
+(**Settings → Actions → Policies**):
+
+- Target only the caller workflow, `.github/workflows/cla.yml`, in each
+  repository. Do not target the reusable `check-contributors.yml`. The PR
+  event starts the caller.
+- Add a **Restrict events** rule that lists `pull_request_target` and
+  `workflow_dispatch`. Refresh and manual dispatches use `workflow_dispatch`.
+
+The rule is an allowlist: GitHub blocks every event that it does not list.
+Targeting only `cla.yml` keeps other workflows under GitHub's default policy.
+That policy blocks only `pull_request_target`, so their `push` and
+`pull_request` runs continue. Any other workflow that adds
+`pull_request_target` stays blocked until someone deliberately allows it.
+
+Keep the caller filename stable. If you rename `cla.yml`, the policy no longer
+applies and the check stops running. The central ledger needs the same policy,
+because its own `cla.yml` uses `pull_request_target`.
+
+After you save the policy, verify that a PR starts the **CLA** workflow and
+that the repository's other PR workflows still run.
+
+See GitHub's [default policy for `pull_request_target`](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target)
+and [workflow execution policies](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution).
+
 Add this link to the repository's README or contribution guide:
 
 ```markdown
@@ -167,6 +201,7 @@ before it can require this check on queued merge groups.
 | A contributor just signed | Merge the central record; configured refresh will dispatch the consumer CLA check. If refresh is unavailable, dispatch it manually with the PR number. |
 | The CLA version changes | Ask contributors to add records for `versions/CURRENT`; retain all earlier records. |
 | A new tooling release is available | Review its release notes, update both release tag references together, and exercise the check again. |
+| The **CLA** run ends in **Startup failure** | Allow `pull_request_target` in an Actions policy. See [step 3](#allow-the-pull_request_target-event). Then push to the PR, or dispatch the workflow with the PR number. |
 | The reusable workflow cannot resolve | Verify that the release tag exists in the published ledger and that Actions policies permit the workflow and its actions. |
 | A PR comment fails with a permission error | Verify the caller's `pull-requests: write` permission and applicable organization policies. |
 | A commit author is unmapped | Ask the author to associate the commit email with their GitHub account, then trigger a fresh run. |
