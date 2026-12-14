@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.0.1 - 2026-12-14
+
+- The contributor check comment now lists each unmapped commit with its Git
+  author name, explains that the author email is not on a GitHub account, and
+  gives the two fixes. It also states that `Co-authored-by` trailers, including
+  AI coding assistants, are not checked. Author names are sanitized display text
+  and never establish coverage.
+- Commit metadata is now validated when GitHub cannot map a commit author.
+- Added a GitHub Pages signing page and signing instructions in the README.
+- Documented the `pull_request_target` policy for CLA checks.
+- No workflow input or record-format changes. Consumers upgrade by changing
+  both `v1.0.0` references in their caller workflow to `v1.0.1`.
+
 ## v1.0.0 - 2026-11-10
 
 - Finalized the unsigned pre-release agreement as `v1.0` and removed draft labels.
