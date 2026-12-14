@@ -43,6 +43,10 @@ export interface Commit {
     id?: number | null;
     type?: string | null;
   } | null;
+  /** Git metadata; the author name helps contributors find an unmapped commit. */
+  commit?: {
+    author?: { name?: string | null } | null;
+  } | null;
 }
 
 /** Narrows JSON objects without treating null or arrays as property containers. */
@@ -141,10 +145,20 @@ function isFileChange(value: unknown): value is FileChange {
 function isCommit(value: unknown): value is Commit {
   if (!isObject(value) || typeof value.sha !== "string" || !value.sha) return false;
   const author = value.author;
-  return author === undefined || author === null || (isObject(author)
+  return (author === undefined || author === null || (isObject(author)
     && (author.id === undefined || author.id === null || (typeof author.id === "number" && Number.isSafeInteger(author.id) && author.id > 0))
     && (author.login === undefined || author.login === null || typeof author.login === "string")
-    && (author.type === undefined || author.type === null || typeof author.type === "string"));
+    && (author.type === undefined || author.type === null || typeof author.type === "string")))
+    && isGitMetadata(value.commit);
+}
+
+/** Accepts absent Git metadata or a string author name; display code treats a missing name as unknown. */
+function isGitMetadata(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (!isObject(value)) return false;
+  const author = value.author;
+  return author === undefined || author === null
+    || (isObject(author) && (author.name === undefined || author.name === null || typeof author.name === "string"));
 }
 
 /** Returns typed items only when every entry is valid, present, and uniquely identified. */

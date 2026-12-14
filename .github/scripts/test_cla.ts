@@ -441,6 +441,45 @@ test("bot authors are exempt while uncovered humans and unmapped authors fail", 
   assert.doesNotMatch(comment.body, /dependabot/);
 });
 
+test("unmapped commits name the Git author and explain how to link the email", async (t) => {
+  const root = fixture();
+  sandbox(t, root);
+  const { requests } = mockPR(t, {
+    files: [{ filename: "src/main.java", status: "modified" }],
+    commits: [
+      { sha: "fdc83192aa95f00d", author: null, commit: { author: { name: "Rafael Pereira" } } },
+      { sha: "abc123456789f00d", author: null, commit: { author: { name: "@octocat `x`\n# heading" } } },
+      { sha: "def123456789f00d", author: null },
+    ],
+  });
+  assert.equal(await check.main(), 1);
+  const comment = requests.find((item) => item.method === "POST");
+  assert.ok(comment && typeof comment.body === "string");
+  assert.match(comment.body, /- `fdc83192aa95` by `Rafael Pereira`/);
+  // Untrusted names stay in one code span, so they cannot mention users or add Markdown lines.
+  assert.match(comment.body, /- `abc123456789` by `@octocat x # heading`/);
+  assert.match(comment.body, /- `def123456789` by an unknown author/);
+  assert.match(comment.body, /Settings → Emails/);
+  assert.match(comment.body, /--reset-author/);
+  assert.match(comment.body, /Co-authored-by/);
+});
+
+test("Git author names are shortened and stripped of code-span breakers", () => {
+  assert.equal(check.codeText("a`b\r\nc"), "`a b c`");
+  assert.equal(check.codeText("  "), "an unknown author");
+  assert.equal(check.codeText("x".repeat(100)), `\`${"x".repeat(79)}…\``);
+});
+
+test("commits with malformed Git author names fail closed", async (t) => {
+  const root = fixture();
+  sandbox(t, root);
+  mockPR(t, {
+    files: [{ filename: "src/main.java", status: "modified" }],
+    commits: [{ sha: "bad", author: null, commit: { author: { name: 42 } } } as unknown as helpers.Commit],
+  });
+  await assert.rejects(check.main(), /incomplete or inconsistent PR commits list/);
+});
+
 test("exempt accounts need no record while other uncovered humans still fail", async (t) => {
   const root = fixture();
   sandbox(t, root);

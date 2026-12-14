@@ -38,6 +38,28 @@ function signingLines(root: string, version: string, missing: MissingAuthor[], r
   });
 }
 
+/** Render untrusted Git text as one short code span so it cannot add Markdown, mentions, or lines. */
+function codeText(value: string, limit = 80): string {
+  const clean = value.replace(/[`\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  const short = clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+  return short ? `\`${short}\`` : "an unknown author";
+}
+
+/** Explain why GitHub could not link commits and how the contributor can fix it. */
+function unmappedLines(unknown: Map<string, string>): string[] {
+  return [
+    "",
+    "GitHub could not link these commits to a GitHub account:",
+    ...[...unknown].sort(([a], [b]) => a.localeCompare(b)).map(([sha, name]) => `- \`${sha}\` by ${codeText(name)}`),
+    "",
+    "This happens when the commit's author email is not added to any GitHub account. To fix it, do one of these:",
+    "1. Add and verify the commit's author email in your GitHub account settings (Settings → Emails), then re-run this check. You do not need to change the commits.",
+    "2. Or set your Git `user.email` to an email that is on your GitHub account, rewrite the commits with that author (for example `git commit --amend --reset-author` for the last commit), and force-push.",
+    "",
+    "Only each commit's author is checked. `Co-authored-by` trailers, including those for AI coding assistants, are not checked and do not cause this failure.",
+  ];
+}
+
 /** Read a required workflow input; an absent value prevents the check from running. */
 function env(name: string) {
   const value = process.env[name];
@@ -73,7 +95,8 @@ async function main() {
   // Account IDs remain stable when logins change and deduplicate authors across commits.
   const missing = new Map<string, MissingAuthor>();
   // Keep unmapped commits separate: no ledger lookup can establish coverage for an unknown identity.
-  const unknown = new Set<string>();
+  // Short SHA to Git author name; the name is display text only and never establishes coverage.
+  const unknown = new Map<string, string>();
   const bots = new Set<string>();
   const exempted = new Set<string>();
   const commits = await helpers.completePullRequestList(repo, pr, snapshot, "commits");
@@ -82,7 +105,7 @@ async function main() {
     if (author && author.type === "Bot") {
       bots.add(author.login || "unknown bot");
     } else if (!author || author.id === undefined || author.id === null) {
-      unknown.add(String(commit.sha || "unknown").slice(0, 12));
+      unknown.set(String(commit.sha || "unknown").slice(0, 12), commit.commit?.author?.name || "");
     } else if (exempt.has(String(author.id))) {
       exempted.add(author.login || String(author.id));
     } else if (!covered.has(String(author.id))) {
@@ -98,8 +121,7 @@ async function main() {
       `Sign here: ${signingUrl}`,
     ];
     if (unknown.size > 0) {
-      lines.push("", "GitHub could not map these commit authors:");
-      lines.push(...[...unknown].sort().map((item) => `- \`${item}\``));
+      lines.push(...unmappedLines(unknown));
     }
     if (missing.size > 0) {
       const authors = [...missing.values()].sort((a, b) => (a.login || a.id).localeCompare(b.login || b.id));
@@ -136,4 +158,4 @@ if (import.meta.main) {
   });
 }
 
-export { main, signingLines };
+export { main, signingLines, codeText };

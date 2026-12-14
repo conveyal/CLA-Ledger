@@ -204,7 +204,7 @@ before it can require this check on queued merge groups.
 | The **CLA** run ends in **Startup failure** | Allow `pull_request_target` in an Actions policy. See [step 3](#allow-the-pull_request_target-event). Then push to the PR, or dispatch the workflow with the PR number. |
 | The reusable workflow cannot resolve | Verify that the release tag exists in the published ledger and that Actions policies permit the workflow and its actions. |
 | A PR comment fails with a permission error | Verify the caller's `pull-requests: write` permission and applicable organization policies. |
-| A commit author is unmapped | Ask the author to associate the commit email with their GitHub account, then trigger a fresh run. |
+| A commit author is unmapped | Ask the author to associate the commit email with their GitHub account, or to rewrite the commits with an email already on their account and force-push. Then trigger a fresh run. `Co-authored-by` trailers are not checked. |
 | The head or base changed during validation | Dispatch a fresh evaluation for the PR number, or update its branch to trigger a new event. |
 | A PR exceeds 250 commits or 3,000 files | Split it into smaller PRs; the GitHub list limits prevent complete verification. |
 | The ledger or API is unavailable | Use only the designated maintainer bypass procedure in [GOVERNANCE.md](GOVERNANCE.md). |
